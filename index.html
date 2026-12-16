@@ -144,12 +144,7 @@
   <!-- ===== Setup ===== -->
   <section id="setup">
     <h1>🎰 飲みスロット</h1>
-    <div class="tag">ボタンを押すだけ。揃った役の命令に従おう！</div>
-    <div class="card">
-      <h2>プレイヤー（2〜10人）</h2>
-      <div id="nameList"></div>
-      <button class="btn sub" id="addBtn">＋ プレイヤーを追加</button>
-    </div>
+    <div class="tag">回したい人が、好きなだけ回そう。揃った役の命令に従うこと！</div>
     <div class="card">
       <h2>設定</h2>
       <div class="lbl">リールの止め方</div>
@@ -202,7 +197,7 @@
 
     <div class="foot">
       <button class="btn sub" id="payBtn2">役の一覧</button>
-      <button class="btn sub" id="quitBtn">メンバー変更</button>
+      <button class="btn sub" id="quitBtn">最初の画面へ</button>
     </div>
   </section>
 </div>
@@ -214,18 +209,17 @@
   const $=id=>document.getElementById(id);
 
   /* ---------- symbols & roles ---------- */
-  const SYMS=["seven","bar","beer","melon","bell","cherry","replay","skull"];
-  const HTML={seven:"<span class='s7'>7</span>",bar:"<span class='sbar'>BAR</span>",beer:"🍺",melon:"🍉",bell:"🔔",cherry:"🍒",replay:"🔁",skull:"💀"};
+  const SYMS=["seven","bar","beer","melon","cherry","replay","skull"];
+  const HTML={seven:"<span class='s7'>7</span>",bar:"<span class='sbar'>BAR</span>",beer:"🍺",melon:"🍉",cherry:"🍒",replay:"🔁",skull:"💀"};
   // per-line probability of each role (rest = hazure)
   const ROLES={
     BIG:   {p:.012,name:"BIG BONUS", ic:"7",  c:"#e8131d", row:()=>["seven","seven","seven"], base:3, who:"好きな人を指名", tier:3},
     REG:   {p:.022,name:"REG BONUS", ic:"7",  c:"#d6336c", row:()=>["seven","seven","bar"],   base:2, who:"好きな人を指名", tier:2},
     KANPAI:{p:.045,name:"乾杯",      ic:"🍺", c:"#e67700", row:()=>["beer","beer","beer"],    base:1, who:"全員で乾杯", tier:2},
     SUIKA: {p:.045,name:"スイカ",    ic:"🍉", c:"#2b8a3e", row:()=>["melon","melon","melon"], base:1, who:"左右の人", tier:1},
-    BELL:  {p:.045,name:"ベル",      ic:"🔔", c:"#f08c00", row:()=>["bell","bell","bell"],    base:1, who:"最後に「いただきます！」と言った人", tier:1},
     CHERRY:{p:.07, name:"チェリー",  ic:"🍒", c:"#c2255c", row:null, base:1, who:"自分", tier:1},
     REPLAY:{p:.06, name:"リプレイ",  ic:"🔁", c:"#1971c2", row:()=>["replay","replay","replay"], base:0, who:"", tier:1},
-    SKULL3:{p:.02, name:"ドクロ揃い",ic:"💀", c:"#343a40", row:()=>["skull","skull","skull"], base:3, who:"自分", tier:-2, penalty:true},
+    SKULL3:{p:.02, name:"ドクロ揃い",ic:"💀", c:"#343a40", row:()=>["skull","skull","skull"], base:3, who:"自分", tier:-2},
     SKULL2:{p:.08, name:"ドクロ2つ", ic:"💀", c:"#495057", row:null, base:1, who:"自分", tier:-1}
   };
   const PENALTIES=["一発ギャグ","変顔で写真を撮られる","10秒間ものまね","語尾に「ニャン」で次の番まで","右の人のいいところを3つ言う","好きな歌のサビを歌う","全力の決めポーズ"];
@@ -235,7 +229,7 @@
     const [a,b,c]=r;
     if(a===b&&b===c){
       if(a==="seven")return"BIG"; if(a==="bar")return"REG"; if(a==="beer")return"KANPAI"; if(a==="melon")return"SUIKA";
-      if(a==="bell")return"BELL"; if(a==="replay")return"REPLAY"; if(a==="skull")return"SKULL3"; if(a==="cherry")return"CHERRY";
+      if(a==="replay")return"REPLAY"; if(a==="skull")return"SKULL3"; if(a==="cherry")return"CHERRY";
     }
     if(a==="seven"&&b==="seven"&&c==="bar")return"REG";
     if(r.filter(x=>x==="skull").length>=2)return"SKULL2";
@@ -252,7 +246,7 @@
       else r=[rnd(SYMS),rnd(SYMS),rnd(SYMS)];
       if(evalRow(r)===target) return r;
     }
-    return ["bell","melon","beer"];
+    return ["melon","beer","replay"];
   }
   function drawOutcome(){
     let x=Math.random();
@@ -281,31 +275,19 @@
   };
 
   /* ---------- state ---------- */
-  const S={players:[],cur:0,lines:1,stopMode:"auto",spinning:false,grid:null,stopped:[],timers:[],intervals:[],riichi:false,replay:false};
+  const S={count:0,lines:1,stopMode:"auto",spinning:false,grid:null,stopped:[],timers:[],intervals:[],riichi:false,replay:false};
   const reels=[0,1,2].map(i=>$("reel"+i));
   function setCell(reel,row,sym){ reels[reel].children[row].innerHTML=HTML[sym]; reels[reel].children[row].dataset.s=sym; }
   function randomFace(){ for(let i=0;i<3;i++) for(let r=0;r<3;r++) setCell(i,r,rnd(SYMS)); }
 
   /* ---------- setup ---------- */
-  function addNameRow(v=""){
-    const list=$("nameList"); if(list.children.length>=10) return;
-    const row=document.createElement("div"); row.className="row";
-    const inp=document.createElement("input"); inp.type="text"; inp.maxLength=10; inp.placeholder="プレイヤー"+(list.children.length+1); inp.value=v;
-    const del=document.createElement("button"); del.className="del"; del.textContent="×";
-    del.onclick=()=>{ if(list.children.length>2) row.remove(); };
-    row.append(inp,del); list.append(row);
-  }
-  for(let i=0;i<4;i++) addNameRow();
-  $("addBtn").onclick=()=>addNameRow();
   function seg(id,cb){ $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{
     if(S.spinning) return; $(id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); cb(b.dataset.v); }); }
   seg("segStop",v=>S.stopMode=v);
   seg("segLines",v=>{ S.lines=+v; showLines(); sfx.tick(); });
 
   $("startBtn").onclick=()=>{
-    const names=[...$("nameList").querySelectorAll("input")].map(i=>i.value.trim()||i.placeholder);
-    const uniq=[]; names.forEach(n=>{ let x=n,k=2; while(uniq.includes(x)) x=n+k++; uniq.push(x); });
-    S.players=uniq; S.cur=Math.floor(Math.random()*uniq.length); S.replay=false;
+    S.count=0; S.replay=false;
     audio(); randomFace(); showLines(); updateTurn();
     $("result").innerHTML="<div class='none'>START を押してリールを回そう</div>";
     switchScreen("setup","game");
@@ -323,8 +305,8 @@
     ["marksL","marksR"].forEach(id=>[...$(id).children].forEach((s,i)=>s.classList.toggle("on",active.includes(i))));
   }
   function updateTurn(){
-    $("turnName").textContent=S.players[S.cur]+" の番";
-    $("turnInfo").textContent=S.replay?"リプレイ！ 同じラインでもう1回":"ラインを選んでSTART";
+    $("turnName").textContent=S.replay?"リプレイ！":"回したい人がSTART！";
+    $("turnInfo").textContent=S.replay?"同じ人が同じラインでもう1回":(S.count?"これまで "+S.count+" 回":"ラインを選んでSTART");
     const c=$("turnCard"); c.classList.remove("anim"); void c.offsetWidth; c.classList.add("anim");
   }
 
@@ -380,7 +362,7 @@
     else setTimeout(resolve,250);
   }
   function checkRiichi(){
-    const pairs=["seven","beer","melon","bell","replay","skull","bar"];
+    const pairs=["seven","beer","melon","replay","skull","bar"];
     for(const r of LINE_ROWS[S.lines]){
       const a=S.grid[0][r], b=S.grid[1][r];
       if(a===b && pairs.includes(a)){ S.riichi=true; break; }
@@ -396,7 +378,7 @@
     $("cab").classList.remove("win");
   }
   function resolve(){
-    const m=S.lines, player=S.players[S.cur];
+    const m=S.lines; S.count++;
     const hits=[];
     for(const r of LINE_ROWS[m]){
       const role=evalRow([S.grid[0][r],S.grid[1][r],S.grid[2][r]]);
@@ -417,7 +399,7 @@
     // render result
     const box=$("result");
     if(!hits.length){
-      box.innerHTML="<div class='safe'><b>セーフ</b><small>何も揃わず。次の人へ</small></div>"; sfx.safe();
+      box.innerHTML="<div class='safe'><b>セーフ</b><small>何も揃わず。もう1回いく？</small></div>"; sfx.safe();
     }else{
       box.innerHTML=hits.map((h,k)=>{
         const R=ROLES[h.role]; let s;
@@ -445,7 +427,6 @@
     S.replay=hits.some(h=>h.role==="REPLAY");
     S.spinning=false;
     setTimeout(()=>{
-      if(!S.replay) S.cur=(S.cur+1)%S.players.length;
       $("spinBtn").disabled=false;
       $("segLines").querySelectorAll("button").forEach(b=>b.disabled=S.replay);
       updateTurn();
@@ -485,15 +466,14 @@
       ["<span class='s7'>7</span><span class='s7'>7</span><span class='sbar'>BAR</span>","REG BONUS","好きな人を指名して <b>2口</b>（BAR3つでもOK）"],
       ["🍺🍺🍺","乾杯","全員で乾杯 <b>1口</b>"],
       ["🍉🍉🍉","スイカ","左右の人が <b>1口</b>"],
-      ["🔔🔔🔔","ベル","最後に「いただきます！」と言った人が <b>1口</b>"],
       ["🍒","チェリー","左のリールに止まったら自分が <b>1口</b>"],
       ["🔁🔁🔁","リプレイ","同じラインでもう1回まわせる"],
-      ["💀💀💀","ドクロ揃い","自分が <b>3口</b>＋罰ゲーム"],
+      ["💀💀💀","ドクロ揃い","自分が <b>3口</b>"],
       ["💀💀","ドクロ2つ","1ラインに2つで自分が <b>1口</b>"]
     ];
     const box=$("modalBox");
     box.innerHTML="<h3>役の一覧</h3><table class='pay'>"+rows.map(r=>"<tr><td>"+r[0]+"</td><td><b>"+r[1]+"</b><br>"+r[2]+"</td></tr>").join("")+"</table>"+
-      "<div class='note'>・有効ライン：1ライン＝真ん中、2ライン＝真ん中＋上、3ライン＝上中下の3本<br>・口数と罰ゲームの数は「ラインの数」倍になります（3ラインなら3倍）<br>・複数のラインで揃ったら、全部の命令を実行<br>・お酒が苦手な人はソフトドリンクでOK。一気飲みはやめておこう</div>";
+      "<div class='note'>・有効ライン：1ライン＝真ん中、2ライン＝真ん中＋上、3ライン＝上中下の3本<br>・口数は「ラインの数」倍になります（3ラインなら3倍）<br>・複数のラインで揃ったら、全部の命令を実行<br>・お酒が苦手な人はソフトドリンクでOK。一気飲みはやめておこう</div>";
     const close=document.createElement("button"); close.className="btn"; close.style.marginTop="12px"; close.textContent="閉じる"; close.onclick=closeModal;
     box.append(close); $("modal").classList.remove("hidden");
   }
