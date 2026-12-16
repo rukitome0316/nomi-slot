@@ -175,8 +175,8 @@
   <section id="game" class="hidden">
     <div class="counter" id="counter">
       <div class="dc"><span>総回転</span><b id="dcTotal">0</b></div>
-      <div class="dc big"><span>BIG</span><b id="dcBig">0</b></div>
-      <div class="dc reg"><span>REG</span><b id="dcReg">0</b></div>
+      <div class="dc big"><span>大当たり</span><b id="dcBig">0</b></div>
+      <div class="dc reg"><span>中当たり</span><b id="dcReg">0</b></div>
       <div class="dc"><span>ハマり</span><b id="dcHama">0</b></div>
       <div class="replayLamp" id="replayLamp">REPLAY</div>
     </div>
@@ -232,8 +232,8 @@
   const HTML={seven:"<span class='s7'>7</span>",bar:"<span class='sbar'>BAR</span>",beer:"🍺",melon:"🍉",cherry:"🍒",replay:"🔁",skull:"💀"};
   // per-line probability of each role (rest = hazure)
   const ROLES={
-    BIG:   {p:.012,name:"BIG BONUS", ic:"7",  c:"#e8131d", row:()=>["seven","seven","seven"], base:3, who:"好きな人を指名", tier:3},
-    REG:   {p:.022,name:"REG BONUS", ic:"7",  c:"#d6336c", row:()=>["seven","seven","bar"],   base:2, who:"好きな人を指名", tier:2},
+    BIG:   {p:.012,name:"大当たり", ic:"7",  c:"#e8131d", row:()=>["seven","seven","seven"], base:3, who:"好きな人を指名", tier:3},
+    REG:   {p:.022,name:"中当たり", ic:"7",  c:"#d6336c", row:()=>["seven","seven","bar"],   base:2, who:"好きな人を指名", tier:2},
     KANPAI:{p:.045,name:"乾杯",      ic:"🍺", c:"#e67700", row:()=>["beer","beer","beer"],    base:1, who:"全員で乾杯", tier:2},
     SUIKA: {p:.045,name:"スイカ",    ic:"🍉", c:"#2b8a3e", row:()=>["melon","melon","melon"], base:1, who:"左右の人", tier:1},
     CHERRY:{p:.07, name:"チェリー",  ic:"🍒", c:"#c2255c", row:null, base:1, who:"自分", tier:1},
@@ -442,7 +442,7 @@
       }).join("");
       const top=hits.map(h=>ROLES[h.role].tier).sort((a,b)=>Math.abs(b)-Math.abs(a))[0];
       const hasBig=hits.some(h=>h.role==="BIG");
-      if(hasBig) bigFx("BIG BONUS!!","#ffe066",60);
+      if(hasBig) bigFx("大当たり!!","#ffe066",60,true);
       else if(hits.some(h=>h.role==="SKULL3")) skullFx();
       else if(top>=2) bigFx(ROLES[hits.find(h=>ROLES[h.role].tier>=2).role].name+"!","#fff",30), sfx.mid();
       else if(top<0) { sfx.skull(); shake(); }
@@ -464,10 +464,10 @@
   }
 
   function shake(){ document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake"); }
-  function bigFx(text,color,count){
-    if(text.startsWith("BIG")) sfx.big();
+  function bigFx(text,color,count,isBig){
+    if(isBig) sfx.big();
     const fx=document.createElement("div"); fx.className="fx";
-    fx.innerHTML="<div class='flash' style='background:"+(text.startsWith("BIG")?"radial-gradient(circle,#fff,#ffcf40 60%,#e8131d)":"#fff")+"'></div><div class='bigtxt'>"+esc(text)+"</div>";
+    fx.innerHTML="<div class='flash' style='background:"+(isBig?"radial-gradient(circle,#fff,#ffcf40 60%,#e8131d)":"#fff")+"'></div><div class='bigtxt'>"+esc(text)+"</div>";
     const cols=["#ffe066","#ff6b6b","#74c0fc","#69db7c","#f783ac","#fff"];
     for(let i=0;i<count;i++){
       const c=document.createElement("div"); c.className="conf";
@@ -492,8 +492,8 @@
   /* ---------- paytable ---------- */
   function showPaytable(){
     const rows=[
-      ["<span class='s7'>7</span><span class='s7'>7</span><span class='s7'>7</span>","BIG BONUS","好きな人を指名して <b>3口</b>"],
-      ["<span class='s7'>7</span><span class='s7'>7</span><span class='sbar'>BAR</span>","REG BONUS","好きな人を指名して <b>2口</b>（BAR3つでもOK）"],
+      ["<span class='s7'>7</span><span class='s7'>7</span><span class='s7'>7</span>","大当たり","好きな人を指名して <b>3口</b>"],
+      ["<span class='s7'>7</span><span class='s7'>7</span><span class='sbar'>BAR</span>","中当たり","好きな人を指名して <b>2口</b>（BAR3つでもOK）"],
       ["🍺🍺🍺","乾杯","全員で乾杯 <b>1口</b>"],
       ["🍉🍉🍉","スイカ","左右の人が <b>1口</b>"],
       ["🍒","チェリー","左のリールに止まったら自分が <b>1口</b>"],
