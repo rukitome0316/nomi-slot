@@ -36,6 +36,22 @@
   @keyframes screenIn{from{opacity:0;transform:translateY(24px) scale(.97)}}
   @keyframes screenOut{to{opacity:0;transform:translateY(-16px) scale(.97)}}
 
+  /* data counter */
+  .counter{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;border-radius:14px;
+    background:linear-gradient(180deg,#2b2b33,#15151a);box-shadow:inset 0 0 0 2px #3d3d48,0 4px 12px rgba(0,0,0,.4)}
+  .dc{background:#050507;border-radius:8px;padding:4px 2px 5px;text-align:center;box-shadow:inset 0 2px 6px rgba(0,0,0,.8)}
+  .dc span{display:block;font-size:11px;color:#9aa0b0;letter-spacing:1px}
+  .dc b{display:block;font-family:"Courier New",ui-monospace,monospace;font-size:26px;line-height:1.05;font-weight:800;color:#ff3b30;
+    text-shadow:0 0 6px rgba(255,59,48,.9),0 0 14px rgba(255,59,48,.45);letter-spacing:1px}
+  .dc.big b{color:#ffd43b;text-shadow:0 0 6px rgba(255,212,59,.9),0 0 14px rgba(255,212,59,.45)}
+  .dc.reg b{color:#4dabf7;text-shadow:0 0 6px rgba(77,171,247,.9),0 0 14px rgba(77,171,247,.45)}
+  .dc b.bump{animation:dcBump .5s ease-out}
+  @keyframes dcBump{0%{transform:scale(1.5);filter:brightness(2)}100%{transform:none}}
+  .replayLamp{position:absolute;left:50%;top:100%;transform:translate(-50%,-40%) scale(0);padding:3px 14px;border-radius:999px;background:#1971c2;color:#fff;
+    font-size:13px;font-weight:800;letter-spacing:2px;box-shadow:0 0 12px #4dabf7;transition:transform .25s cubic-bezier(.3,1.6,.5,1);z-index:3}
+  .replayLamp.on{transform:translate(-50%,-40%) scale(1);animation:lampBlink .5s infinite alternate}
+  @keyframes lampBlink{to{box-shadow:0 0 2px #4dabf7;filter:brightness(.8)}}
+
   /* turn */
   .turn{text-align:center;padding:8px 12px;border-radius:16px;background:var(--panel);border:1px solid rgba(255,255,255,.12)}
   .turn .name{font-size:24px;font-weight:800;color:var(--gold)}
@@ -157,9 +173,12 @@
 
   <!-- ===== Game ===== -->
   <section id="game" class="hidden">
-    <div class="turn" id="turnCard" style="perspective:600px">
-      <div class="name" id="turnName">-</div>
-      <div class="info" id="turnInfo">ラインを選んでSTART</div>
+    <div class="counter" id="counter">
+      <div class="dc"><span>総回転</span><b id="dcTotal">0</b></div>
+      <div class="dc big"><span>BIG</span><b id="dcBig">0</b></div>
+      <div class="dc reg"><span>REG</span><b id="dcReg">0</b></div>
+      <div class="dc"><span>ハマり</span><b id="dcHama">0</b></div>
+      <div class="replayLamp" id="replayLamp">REPLAY</div>
     </div>
 
     <div class="cab" id="cab">
@@ -275,7 +294,7 @@
   };
 
   /* ---------- state ---------- */
-  const S={count:0,lines:1,stopMode:"auto",spinning:false,grid:null,stopped:[],timers:[],intervals:[],riichi:false,replay:false};
+  const S={count:0,big:0,reg:0,hama:0,lines:1,stopMode:"auto",spinning:false,grid:null,stopped:[],timers:[],intervals:[],riichi:false,replay:false};
   const reels=[0,1,2].map(i=>$("reel"+i));
   function setCell(reel,row,sym){ reels[reel].children[row].innerHTML=HTML[sym]; reels[reel].children[row].dataset.s=sym; }
   function randomFace(){ for(let i=0;i<3;i++) for(let r=0;r<3;r++) setCell(i,r,rnd(SYMS)); }
@@ -287,8 +306,8 @@
   seg("segLines",v=>{ S.lines=+v; showLines(); sfx.tick(); });
 
   $("startBtn").onclick=()=>{
-    S.count=0; S.replay=false;
-    audio(); randomFace(); showLines(); updateTurn();
+    S.count=0; S.big=0; S.reg=0; S.hama=0; S.replay=false;
+    audio(); randomFace(); showLines(); updateCounter();
     $("result").innerHTML="<div class='none'>START を押してリールを回そう</div>";
     switchScreen("setup","game");
   };
@@ -304,10 +323,17 @@
     const active=LINE_ROWS[S.lines];
     ["marksL","marksR"].forEach(id=>[...$(id).children].forEach((s,i)=>s.classList.toggle("on",active.includes(i))));
   }
-  function updateTurn(){
-    $("turnName").textContent=S.replay?"リプレイ！":"回したい人がSTART！";
-    $("turnInfo").textContent=S.replay?"同じ人が同じラインでもう1回":(S.count?"これまで "+S.count+" 回":"ラインを選んでSTART");
-    const c=$("turnCard"); c.classList.remove("anim"); void c.offsetWidth; c.classList.add("anim");
+  const prevDC={};
+  function updateCounter(){
+    const vals={dcTotal:S.count,dcBig:S.big,dcReg:S.reg,dcHama:S.hama};
+    for(const id in vals){
+      const el=$(id); el.textContent=vals[id];
+      if(prevDC[id]!==undefined && prevDC[id]!==vals[id] && id!=="dcTotal" && !(id==="dcHama" && vals[id]>prevDC[id])){
+        el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+      }
+      prevDC[id]=vals[id];
+    }
+    $("replayLamp").classList.toggle("on",S.replay);
   }
 
   /* ---------- spin ---------- */
@@ -378,7 +404,7 @@
     $("cab").classList.remove("win");
   }
   function resolve(){
-    const m=S.lines; S.count++;
+    const m=S.lines;
     const hits=[];
     for(const r of LINE_ROWS[m]){
       const role=evalRow([S.grid[0][r],S.grid[1][r],S.grid[2][r]]);
@@ -423,13 +449,17 @@
       else sfx.small();
       $("cab").classList.add("win");
     }
-    // next turn
+    // data counter
+    S.count++;
+    const gotBig=hits.some(h=>h.role==="BIG"), gotReg=hits.some(h=>h.role==="REG");
+    if(gotBig) S.big++; if(gotReg) S.reg++;
+    S.hama = (gotBig||gotReg) ? 0 : S.hama+1;
     S.replay=hits.some(h=>h.role==="REPLAY");
+    updateCounter();
     S.spinning=false;
     setTimeout(()=>{
       $("spinBtn").disabled=false;
       $("segLines").querySelectorAll("button").forEach(b=>b.disabled=S.replay);
-      updateTurn();
     },900);
   }
 
